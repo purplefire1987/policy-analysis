@@ -64,6 +64,16 @@ def parse_collect_log(text):
     return out
 
 
+def _num(v):
+    """「政策／信号」列常带括号说明（`0（窗口内无符合三门槛的信号：…）`）。
+
+    摘要与判据只取开头那个数——整串塞进摘要，会把「一句话结论」撑成一段备注，
+    入口按 120 字符显示时先截掉的就是结论本身。原文仍留在明细行里，不丢。
+    """
+    m = re.match(r'\s*(\d+)', str(v or ''))
+    return m.group(1) if m else str(v or '').strip()
+
+
 def is_round(rec):
     """真正的采集轮次：轮次列是「第 N 轮」且状态不是「未运行」。
 
@@ -121,7 +131,7 @@ def _judge(recs, lamp, d0, hour=None):
         errs.append(f'最近采集轮次 {last["date"]}（{days} 天前），已超 {BEAT_DAYS} 天节拍'
                     f'—— {trail}')
     elif st['kind'] == 'zero':
-        warns.append(f'{last["date"]} 跑了但新增 0 条、信号 {last["signal"]} 条'
+        warns.append(f'{last["date"]} 跑了但新增 0 条、信号 {_num(last["signal"])} 条'
                      '——这是「没采到」，不是「没跑」，别去重跑自动化')
 
     # 今日轮次齐不齐：只在「没断档」时判，否则与上面那条 Err 重复。
@@ -186,7 +196,7 @@ def _summary(st, lamp):
         return (f'采集健康：{last["date"]} 已跑但 0 新增（没采到，非漏跑），'
                 f'灯 {lamp or "—"}')
     return (f'采集健康：{last["date"]}（{days} 天前）{last["round"]}，'
-            f'政策 {last["policy"]} 条、信号 {last["signal"]} 条，'
+            f'政策 {_num(last["policy"])} 条、信号 {_num(last["signal"])} 条，'
             f'灯 {lamp or "—"} 与记录一致')
 
 

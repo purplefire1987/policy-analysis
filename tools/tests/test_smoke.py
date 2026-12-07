@@ -209,5 +209,57 @@ class TestActionRegistry(unittest.TestCase):
         self.assertEqual(internal & set(entry.ACTIONS), set())
 
 
+class TestHealthNum(unittest.TestCase):
+    """「政策／信号」列带括号说明时，摘要只认开头那个数。
+
+    2026-12-07 踩过：采集轮在信号列写 `0（窗口内无符合三门槛的信号：…）`，
+    整串进了摘要，`check_health` 的结论被撑到 235 字符，入口按 120 字符显示时
+    先截掉的正是「政策几条、信号几条」这半句。
+    """
+
+    def test_只取开头的数字(self):
+        from pkb.checks.health import _num
+        self.assertEqual(_num('0（窗口内无符合三门槛新信号：12-06 为周六）'), '0')
+        self.assertEqual(_num('2'), '2')
+        self.assertEqual(_num(''), '')
+        self.assertEqual(_num(None), '')
+
+    def test_摘要不被括号说明撑长(self):
+        from pkb.checks import health
+        rec = {'date': '2026-12-07', 'round': '第一百一十五轮（18:00）',
+               'policy': '2',
+               'signal': '0（窗口内无符合三门槛新信号：' + '长说明' * 80 + '）',
+               'status': '✅ 已入库', 'note': ''}
+        st = {'kind': 'normal', 'last': rec, 'days': 0,
+              'rounds': [rec], 'traced': False}
+        self.assertLessEqual(len(health._summary(st, '🟢')), 200)
+
+
+class TestHealthNum(unittest.TestCase):
+    """「政策／信号」列带括号说明时，摘要只认开头那个数。
+
+    2026-12-07 踩过：采集轮在信号列写 `0（窗口内无符合三门槛的信号：…）`，
+    整串进了摘要，`check_health` 的结论被撑到 235 字符，入口按 120 字符显示时
+    先截掉的正是「政策几条、信号几条」这半句。
+    """
+
+    def test_只取开头的数字(self):
+        from pkb.checks.health import _num
+        self.assertEqual(_num('0（窗口内无符合三门槛新信号：12-06 为周六）'), '0')
+        self.assertEqual(_num('2'), '2')
+        self.assertEqual(_num(''), '')
+        self.assertEqual(_num(None), '')
+
+    def test_摘要不被括号说明撑长(self):
+        from pkb.checks import health
+        rec = {'date': '2026-12-07', 'round': '第一百一十五轮（18:00）',
+               'policy': '2',
+               'signal': '0（窗口内无符合三门槛新信号：' + '长说明' * 80 + '）',
+               'status': '✅ 已入库', 'note': ''}
+        st = {'kind': 'normal', 'last': rec, 'days': 0,
+              'rounds': [rec], 'traced': False}
+        self.assertLessEqual(len(health._summary(st, '🟢')), 200)
+
+
 if __name__ == '__main__':
     unittest.main()
