@@ -18,7 +18,8 @@ import re
 
 from pkb.core import (CARD_DIR, WEEKLY_DIR, read,
                       card_files, card_parts, card_name, Result, Verdict)
-from pkb.domain import FIELD_MAP, IMPACT_SINCE, IMPACTS, LEGACY_WEEKS, STAT_DOMAINS
+from pkb.domain import (FIELD_MAP, IMPACT_SINCE, EVIDENCE_SINCE, IMPACTS, LEGACY_WEEKS,
+                        STAT_DOMAINS)
 
 
 STOPWORDS = ['关于', '的通知', '通知', '的意见', '意见', '实施方案', '方案', '公告',
@@ -191,11 +192,44 @@ def impact_issues(rows, week):
     return issues
 
 
+GRADES = {'A', 'B', 'C'}
+
+
+def evidence_issues(txt, week):
+    """证据分级（EVIDENCE_SINCE 起）：来源表须有「等级」列且取值 A/B/C；「检索未获」不得留在正文。
+
+    为什么禁占位：占位行不是「如实说明」，是把没做成的检索留在表里充数——它会让
+    「交锋表 ≥3 条」判据看着合格而实际只有两条来源。查不到就删行，条数不够就说明
+    这个观点证据不足，该改的是观点。
+    """
+    if week < EVIDENCE_SINCE:
+        return []
+    issues, heads = [], None
+    for i, ln in enumerate(txt.splitlines(), 1):
+        if '检索未获' in ln or '检索暂未获' in ln:
+            issues.append((i, '「检索未获」占位不得留在正文——删行，或补一条可核来源'))
+        if not ln.strip().startswith('|'):
+            heads = None
+            continue
+        cells = [c.strip() for c in ln.strip().strip('|').split('|')]
+        if '立场属性' in cells:
+            heads = cells
+            if '等级' not in cells:
+                issues.append((i, '来源表缺「等级」列（A 一手／B 机构学术权威媒体／C 门户转载）'))
+            continue
+        if heads and '等级' in heads and not set(''.join(cells)) <= set('-: '):
+            k = heads.index('等级')
+            v = cells[k].replace('*', '').strip() if k < len(cells) else ''
+            if v not in GRADES:
+                issues.append((i, f'等级「{v}」不在 A／B／C'))
+    return issues
+
+
 def _ok(ctx):
     """任一类问题存在即不通过。判据只此一处，渲染不再重算。"""
     n = len(ctx['rows'])
     if (ctx['missing'] or ctx['orphans'] or ctx['placeholders']
-            or ctx['undeclared'] or ctx['impacts']):
+            or ctx['undeclared'] or ctx['impacts'] or ctx['evidence']):
         return False
     for key in ('declared', 'fm_count', 'dist_sum'):
         if ctx[key] is not None and ctx[key] != n:
@@ -253,6 +287,19 @@ def _render_impacts(ctx):
     return out
 
 
+def _render_evidence(ctx):
+    """证据分级校验（EVIDENCE_SINCE 起）。"""
+    if ctx['week'] < EVIDENCE_SINCE:
+        return [f'（证据分级校验自 {EVIDENCE_SINCE} 起生效，本篇不适用）', '']
+    if not ctx['evidence']:
+        return ['✅ 证据等级与占位合规', '']
+    out = [f'❌ 证据分级 {len(ctx["evidence"])} 处不合规：']
+    for line, why in ctx['evidence']:
+        out.append(f'   第 {line} 行：{why}')
+    out.append('')
+    return out
+
+
 def _render_numbers(ctx):
     """数字对账三行：正文声明数、frontmatter 政策数、分领域合计。"""
     n = len(ctx['rows'])
@@ -287,12 +334,13 @@ def check_week(week_str, verbose=True):
     matched, used, orphan, merged, undeclared = _match(in_window, rows)
     declared, fm_count, dist, dist_sum = _reconcile(txt, rows)
     impacts = impact_issues(rows, week_str)
+    evidence = evidence_issues(txt, week_str)
     missing = [(d, t, c) for d, t, c in in_window if (d, t) not in matched]
 
     ctx = {'week': week_str, 'in_window': in_window, 'rows': rows, 'matched': matched, 'merged': merged,
            'missing': missing, 'orphans': orphan, 'placeholders': placeholders,
            'undeclared': undeclared, 'declared': declared, 'fm_count': fm_count,
-           'dist': dist, 'dist_sum': dist_sum, 'impacts': impacts}
+           'dist': dist, 'dist_sum': dist_sum, 'impacts': impacts, 'evidence': evidence}
     ctx['ok'] = _ok(ctx)
 
     out = []
@@ -305,6 +353,7 @@ def check_week(week_str, verbose=True):
                '']
         out += _render_problems(ctx)
         out += _render_impacts(ctx)
+        out += _render_evidence(ctx)
         out += _render_numbers(ctx)
         out.append('✅ 校验通过' if ctx['ok'] else '❌ 校验未通过，请修正后重跑')
 
@@ -313,6 +362,7 @@ def check_week(week_str, verbose=True):
         'missing': missing, 'orphans': orphan, 'placeholders': placeholders,
         'merged': merged, 'undeclared_merge': undeclared,
         'declared': declared, 'dist_sum': dist_sum, 'impacts': impacts,
+        'evidence': evidence,
     }, out
 
 
@@ -383,7 +433,8 @@ def _outcome(week, res, verdict, lines, legacy):
                       f'{week} 历史归档（规则变更前六节旧篇）：覆盖率 {rate:.1f}%'
                       f'（漏 {n_miss}，错位 {n_orph}），差异不计入退出码', lines)
     n_imp = len(res.get('impacts') or [])
-    more = f'；影响列 {n_imp} 处不合规' if n_imp else ''
+    n_ev = len(res.get('evidence') or [])
+    more = (f'；影响列 {n_imp} 处不合规' if n_imp else '') + (f'；证据分级 {n_ev} 处不合规' if n_ev else '')
     return Result(verdict,
                   f'{week} 覆盖率 {rate:.1f}%（漏 {n_miss}，错位 {n_orph}）' + more
                   + ('  ✅' if verdict is Verdict.PASS else '  ❌'), lines)

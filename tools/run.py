@@ -44,7 +44,7 @@ import sys
 from pkb.core import tmp
 
 from pkb.actions import (alert, archive, check, fetch, fix, history, ledger, link,
-                         plan, query, sources, status, trace, week)
+                         plan, query, sources, status, strength, trace, week)
 from pkb.actions import list as listing
 
 # 临时目录钉在工作区（见 pkb/core/tmp.py）：`tempfile` 默认把 cwd 当最后候选，
@@ -74,6 +74,7 @@ ACTIONS = {
     'ledger':  (ledger.run,  '台账清理：到期归档／停滞退回（默认只看，--apply 写盘）'),
     'link':    (link.run,    '专家包入口接回本体（符号链接，--check 只核对）'),
     'sources': (sources.run, '来源合规扫描（--apply 写盘）'),
+    'strength': (strength.run, '强度词典：窗口内政策正文力度计分（粗筛）'),
     'list':    (listing.run, '列出包内检查项、动作与用途'),
 }
 

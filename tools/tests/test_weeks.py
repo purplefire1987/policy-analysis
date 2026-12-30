@@ -16,8 +16,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from pkb.checks.weeks import _match, impact_issues  # noqa: E402
-from pkb.domain import IMPACT_SINCE  # noqa: E402
+from pkb.checks.weeks import _match, impact_issues, evidence_issues  # noqa: E402
+from pkb.domain import IMPACT_SINCE, EVIDENCE_SINCE  # noqa: E402
 
 CARD = '出口管制与国际博弈'
 DRONE = '优化调整无人机相关物项出口管制措施（商务部 海关总署 中央军委装备发展部公告2026年第49号）'
@@ -81,6 +81,31 @@ class TestImpactColumn(unittest.TestCase):
         # W43 是八节旧篇，影响列写着「中（J2026-W43-1）」——按今天的口径重判等于伪造
         rows = self._rows('中高', '中（J2026-W43-1）')
         self.assertEqual(impact_issues(rows, '2026-W43'), [])
+
+
+class TestEvidenceRule(unittest.TestCase):
+    """证据分级（EVIDENCE_SINCE 起）：来源表须有等级列，检索未获不得入正文。"""
+
+    TABLE = ('| 来源主体 | 立场属性 | 对该观点的看法 | 来源链接 | 等级 |\n'
+             '|---|---|---|---|---|\n'
+             '| 某官方 | 官方 | 表态 | http://x | A |\n')
+
+    def test_等级合规不报(self):
+        self.assertEqual(evidence_issues(self.TABLE, EVIDENCE_SINCE), [])
+
+    def test_缺等级列要报(self):
+        txt = ('| 来源主体 | 立场属性 | 看法 | 链接 |\n|---|---|---|---|\n'
+               '| 某官方 | 官方 | 表态 | http://x |\n')
+        self.assertTrue(any('等级' in why for _, why in evidence_issues(txt, EVIDENCE_SINCE)))
+
+    def test_等级取值非法与占位要报(self):
+        txt = self.TABLE + '| 某财经 | 市场 | （本周检索未获） | — | D |\n'
+        hits = evidence_issues(txt, EVIDENCE_SINCE)
+        self.assertTrue(any('检索未获' in why for _, why in hits))
+        self.assertTrue(any('不在' in why for _, why in hits))
+
+    def test_生效周之前不追溯(self):
+        self.assertEqual(evidence_issues('（本周检索未获）', '2026-W52'), [])
 
 
 if __name__ == '__main__':

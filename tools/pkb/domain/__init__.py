@@ -27,7 +27,7 @@ from .chains import FIELD_MAP                           # noqa: F401
 # 「重复」「过期」是通用词，一进口径扫描词典，几十处正确措辞立刻被判违规。
 # 需要它的只有 `checks/docs/scoring.py`，直接 import `pkb.domain.scoring`。
 from .automations import AUTOMATIONS, PROMPT_ANCHORS    # noqa: F401
-from .legacy import LEGACY_WEEKS, IMPACT_SINCE                # noqa: F401
+from .legacy import LEGACY_WEEKS, IMPACT_SINCE, EVIDENCE_SINCE  # noqa: F401
 from .lifecycle import (ARCHIVE_DAYS, STALE_DAYS, VERIFY_DAYS, OBSERVE,  # noqa: F401
                         RETIRED_RE, retired)
 from . import sources                                   # noqa: F401
@@ -41,7 +41,7 @@ __all__ = [
     'STANCES', 'STANCE_MIN', 'ARCHIVE_DATE_TOLERANCE',
     'FIELD_MAP',
     'AUTOMATIONS', 'PROMPT_ANCHORS',
-    'LEGACY_WEEKS', 'IMPACT_SINCE',
+    'LEGACY_WEEKS', 'IMPACT_SINCE', 'EVIDENCE_SINCE',
     'ARCHIVE_DAYS', 'STALE_DAYS', 'VERIFY_DAYS', 'OBSERVE',
     # 已终止政策的口径（归档只认这一种）：检查与归档动作共用
     'RETIRED_RE', 'retired',
